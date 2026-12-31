@@ -1,0 +1,11 @@
+.anim{background:var(--dark);border-radius:12px;padding:10px;max-width:520px;margin:10px 0}
+.anim svg{display:block;width:100%;height:auto}
+.anim button{background:var(--mint);color:var(--dark);border-color:var(--mint)}
+.recipe-art{display:block;width:100%;height:auto;aspect-ratio:40/21;object-fit:cover;border-radius:10px;margin-bottom:8px}
+.page-body{max-width:760px}
+.page-body h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.045em;margin-top:26px}
+.page-body h2{font-size:1.4rem;margin-top:24px}
+.page-body dt{font-weight:750}.page-body dd{margin:0 0 .7rem}
+.foot-links{display:flex;gap:14px;flex-wrap:wrap}
+.lab-links{columns:2}
+h2 a{color:inherit;text-decoration:none}h2 a:hover{text-decoration:underline}
