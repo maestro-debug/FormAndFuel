@@ -23,14 +23,31 @@ function buildMenu(style,skip){const out=$('menu');out.replaceChildren(elt('h3',
  const tip=style==='vegan'?'Plan a reliable B12 source, such as appropriate fortified foods or a supplement.':style==='keto'?'These are lower-carb examples, not a measured ketosis plan. If you take glucose-lowering medicine, consult your care team before restricting carbs.':style==='higherfat'?'The emphasis is on fats from foods such as fish, nuts, avocado and olive oil, not on eliminating carbs.':'Prep two main dishes and rotate them. Chill or freeze extras according to the meal-prep guide.';
  out.append(elt('p',tip,'callout'));
 }
-function buildRoutine(gym,regular,strength,days){const out=$('routine');out.replaceChildren(elt('h3','Sample training week'));
- out.append(elt('p',(gym?'Dumbbell + bench':'Home / bodyweight')+' · '+(regular?'Regular lifter':'New / returning')+' · '+(strength?'Strength focus':'General fitness'),'muted'));
- const sets=regular?(strength?'2–3 sets of 6–10':'2 sets of 8–12'):'1 easy set of 6–10';
- const a=gym?[regular?'goblet':'squat','row',regular?'push':'wall','bridge']:[regular?'split':'squat',regular?'push':'wall','hinge','bird'];const b=gym?['hinge','row',regular?'push':'wall','calf']:[regular?'split':'squat',regular?'push':'wall',regular?'singleglute':'bridge','calf'];
- if(!activePlan.routine)activePlan.routine=Array.from({length:days},(_,i)=>(i%2?b:a).slice());
- (days===3?['Monday','Wednesday','Friday']:['Monday','Thursday']).forEach((day,i)=>{const block=elt('div','','rowline');block.append(elt('strong',day+' · '+sets+' per movement'));const list=elt('ul','','plan-day');activePlan.routine[i].forEach((k,j)=>{const li=elt('li');li.append(link('workouts.html?move='+k+'#lab',MOVES[k].name));if(['bird','row','split','rear','singleglute','singlecalf'].includes(k))li.append(document.createTextNode(' (per side)'));addMoveSwap(li,k,i,j,gym,regular);list.append(li);});block.append(list);out.append(block);});
- out.append(elt('p','Warm up with a few minutes of easy movement. Rest as needed between sets, and leave a few controlled reps in reserve. Take a rest day between sessions. Stop if a movement causes sharp pain.','callout'));
- if(!gym)out.append(elt('p','The bodyweight template has no loaded pulling. Add a supported row when you have suitable equipment.','muted'));
+function buildRoutine(){const out=$('routine'),P=activePlan,[techName,,how]=TECHNIQUES[P.technique];out.replaceChildren(elt('h3','Your training week'));
+ out.append(elt('p',[LEVEL_NAMES[P.level],GOAL_NAMES[P.goal],EQUIP_NAMES[P.equip],P.days+' days','about '+P.length+' min'].join(' · '),'muted'));
+ out.append(elt('p',techName+': '+how,'callout'));
+ if(!P.routine)P.routine=buildDays(P);
+ const types=dayTypes(P);
+ DAYS[P.days].forEach((day,i)=>{const block=elt('div','','rowline');block.append(elt('strong',day+' · '+types[i]));const list=elt('ul','','plan-day');
+  P.routine[i].forEach((k,j)=>{const li=elt('li'),rx=prescription(k,P),pair=P.technique==='superset'?String.fromCharCode(65+Math.floor(j/2))+(j%2+1)+'. ':'';
+   if(pair)li.append(document.createTextNode(pair));
+   li.append(link('exercises/'+k+'.html',BY_ID[k].name));
+   let text=' · '+rx.sets+(P.technique==='circuit'?' rounds of ':' × ')+rx.reps+(PER_SIDE.includes(k)?' per side':'');
+   if(!['circuit','emom','superset'].includes(P.technique))text+=' · rest '+rx.rest;
+   if(['drop','restpause'].includes(P.technique)&&isFinisherSafe(k))text+=' · '+(P.technique==='drop'?'drop':'rest-pause')+' on last set';
+   li.append(document.createTextNode(text));addMoveSwap(li,k,i,j);list.append(li);});
+  block.append(list);out.append(block);});
+ const weeks=[['Week 1','Learn the plan. Finish each set with about 3 good reps left.'],['Week 2','Add a rep or two where form stays clean.'],['Week 3',P.level?'Add a little load, or one set on your first two exercises. Leave 1–2 reps.':'Add a little load or try a slightly harder variation.'],['Week 4',P.level?'Deload: do about half the sets with comfortable loads.':'Repeat week 2 and note what has become easier.']];
+ const box=elt('details');box.append(elt('summary','4-week progression'));const ul=elt('ul');ul.append(...weeks.map(([w,t])=>elt('li',w+': '+t)));box.append(ul);out.append(box);
+ out.append(elt('p','Warm up for 5–10 minutes, including lighter sets of your first exercise. Take at least one full rest day a week. Stop if a movement causes sharp pain.','callout'));
+ if(P.equip===0)out.append(elt('p','Without equipment there is no pulling exercise, and progress is limited for stronger lifters. Choose dumbbells or a full gym if you can.','muted'));
+}
+function syncChoices(){const level=Number($('experience').value),[min,max]=DAY_LIMITS[level];
+ for(const o of $('days').options)o.disabled=o.value<min||o.value>max;
+ if($('days').selectedOptions[0].disabled)$('days').value=String(min<=3?3:min);
+ for(const o of $('technique').options)o.disabled=TECHNIQUES[o.value][1]>level;
+ if($('technique').selectedOptions[0].disabled)$('technique').value='straight';
+ const home=$('equipment').value==='0';$('split').disabled=home;if(home)$('split').value='auto';
 }
 const num=id=>$(id).valueAsNumber;
 $('planner').onsubmit=e=>{e.preventDefault();const h=num('height'),w=num('mass'),age=num('age'),coeff=$('coefficient').value, skip=$('medical').checked, style=$('style').value;
@@ -42,6 +59,7 @@ $('planner').onsubmit=e=>{e.preventDefault();const h=num('height'),w=num('mass')
  const cards=[metric('BMI',bmi.toFixed(1),category+' · Adult screening result, not a body-fat measurement.')];
  if(!skip&&coeff){const f=10*w+6.25*h-5*age-161;const m=f+166;const rounded=v=>Math.round(v/10)*10;cards.push(metric('Estimated resting energy', (coeff==='both'?rounded(f)+'–'+rounded(m):rounded(coeff==='female'?f:m))+' kcal/day','Mifflin–St Jeor estimate at rest. Not a daily intake target.'));}
  if(!skip&&style!=='lessprotein'&&$('protein').value==='yes')cards.push(metric('Exercise protein reference',Math.round(w*1.4)+'–'+Math.round(w*2)+' g/day','1.4–2.0 g/kg/day for generally healthy adults who train regularly. Includes food and any supplements; not a prescription.'));
- startPlan(style,skip);$('metrics').replaceChildren(...cards);buildMenu(style,skip);buildRoutine($('equipment').value==='gym',$('experience').value==='regular',$('goal').value==='strength',Number($('days').value));$('results').hidden=false;refreshGrocery();$('status').classList.remove('error');$('status').textContent='Plan ready. Your values were not sent or saved.';$('result-title').focus();
+ startPlan(style,skip);$('metrics').replaceChildren(...cards);buildMenu(style,skip);buildRoutine();$('results').hidden=false;refreshGrocery();$('status').classList.remove('error');$('status').textContent='Plan ready. Your values were not sent or saved.';$('result-title').focus();
 };
-$('planner').onreset=()=>{$('results').hidden=true;$('status').textContent='';$('status').classList.remove('error');};$('planner').oninput=()=>{if(!$('results').hidden){$('results').hidden=true;$('status').textContent='Inputs changed. Build your plan again to update it.';}};$('planner-card').hidden=false;
+$('experience').onchange=$('equipment').onchange=syncChoices;
+$('planner').onreset=()=>{setTimeout(syncChoices);$('results').hidden=true;$('status').textContent='';$('status').classList.remove('error');};$('planner').oninput=()=>{if(!$('results').hidden){$('results').hidden=true;$('status').textContent='Inputs changed. Build your plan again to update it.';}};syncChoices();$('planner-card').hidden=false;
