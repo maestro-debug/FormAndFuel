@@ -1,0 +1,1 @@
+(()=>{function show(){const x=document.getElementById(location.hash.slice(1));if(x?.matches('details[id^=muscle-]'))x.open=true;}addEventListener('hashchange',show);show();})();
